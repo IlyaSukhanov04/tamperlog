@@ -1,0 +1,18 @@
+node_modules/
+dist/
+coverage/
+*.tgz
+*.log
+
+# never commit signing keys or live ledgers
+*.key
+*.pub
+*.jsonl
+*.jsonl.head.json
+*.lock
+demo-shift/
+
+__pycache__/
+*.pyc
+.venv/
+.DS_Store

@@ -1,0 +1,46 @@
+{
+  "name": "tamperlog",
+  "version": "0.1.0",
+  "description": "Tamper-evident audit event ledger for SCADA / OT and compliance: SHA-256 hash chain, Merkle checkpoints and Ed25519 signatures.",
+  "license": "MIT",
+  "author": "Ilya Sukhanov",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "tamperlog": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "web",
+    "python/verify_ledger.py"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "audit-log",
+    "tamper-evident",
+    "hash-chain",
+    "merkle-tree",
+    "ed25519",
+    "scada",
+    "ot-security",
+    "ics",
+    "plc",
+    "compliance"
+  ]
+}
