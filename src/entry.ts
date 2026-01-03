@@ -55,7 +55,8 @@ export function sealEntry(
     type: record.type,
     actor: record.actor,
     source: record.source,
-    payload: { ...record.payload } as unknown as JsonObject,
+    // Optional fields passed as `undefined` count as absent.
+    payload: Object.fromEntries(Object.entries(record.payload).filter(([, value]) => value !== undefined)),
     prevHash: position.prevHash,
     keyId: signer.keyId,
   };
