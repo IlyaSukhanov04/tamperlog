@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import { dirname } from 'node:path';
 import { canonicalize } from './canonical.js';
+import { readCheckpoint, signCheckpoint, verifyCheckpoint, writeCheckpoint } from './checkpoint.js';
 import {
   describeEntryProblem,
   GENESIS_TYPE,
@@ -45,6 +46,7 @@ export interface CreateOptions extends LedgerOptions {
 }
 
 interface Tail {
+  ledgerId: string;
   entry: LedgerEntry;
   tree: MerkleAccumulator;
   bytes: number;
@@ -169,7 +171,27 @@ export class Ledger {
 
     const tree = this.#tail?.tree ?? new MerkleAccumulator();
     for (const entry of entries) tree.append(entry.hash);
-    this.#tail = { entry: previous!, tree, bytes: (this.#tail?.bytes ?? 0) + data.length };
+    this.#tail = {
+      ledgerId: this.#tail?.ledgerId ?? String(entries[0]!.payload['ledgerId']),
+      entry: previous!,
+      tree,
+      bytes: (this.#tail?.bytes ?? 0) + data.length,
+    };
+    // Written after the entries: if we crash in between, the old checkpoint is
+    // still a true statement about a prefix of the ledger.
+    writeCheckpoint(
+      this.path,
+      signCheckpoint(
+        {
+          ledgerId: this.#tail.ledgerId,
+          size: tree.size,
+          headHash: previous!.hash,
+          merkleRoot: tree.root(),
+          timestamp: previous!.timestamp,
+        },
+        this.#privateKey,
+      ),
+    );
     return entries;
   }
 
@@ -186,7 +208,9 @@ export class Ledger {
     if (text === '') refuse('the ledger is empty');
     if (!text.endsWith('\n')) refuse('the last line is incomplete');
 
+    const checkpoint = readCheckpoint(this.path);
     const tree = new MerkleAccumulator();
+    let ledgerId = '';
     let entry: unknown;
     splitLines(text).forEach((line, i) => {
       try {
@@ -197,7 +221,11 @@ export class Ledger {
       const problem = describeEntryProblem(entry);
       if (problem) refuse(`line ${i + 1}: ${problem}`);
       if ((entry as LedgerEntry).index !== i) refuse(`line ${i + 1} holds entry #${(entry as LedgerEntry).index}`);
+      if (i === 0) ledgerId = String((entry as LedgerEntry).payload['ledgerId']);
       tree.append((entry as LedgerEntry).hash);
+      if (checkpoint?.size === tree.size && checkpoint.merkleRoot !== tree.root()) {
+        refuse(`the first ${tree.size} entries do not match the signed checkpoint`);
+      }
     });
 
     const last = entry as LedgerEntry;
@@ -205,6 +233,14 @@ export class Ledger {
     if (hashEntry(last) !== last.hash || !verifyEntrySignature(last, this.#publicKey)) {
       refuse(`entry #${last.index} fails verification`);
     }
-    return { entry: last, tree, bytes: raw.length };
+    // Appending would replace the checkpoint, and with it the proof of a truncation.
+    if (checkpoint) {
+      if (!verifyCheckpoint(checkpoint, this.#publicKey)) refuse('the checkpoint signature is invalid');
+      if (checkpoint.ledgerId !== ledgerId) refuse('the checkpoint belongs to another ledger');
+      if (checkpoint.size > tree.size) {
+        refuse(`the checkpoint covers ${checkpoint.size} entries but only ${tree.size} are left`);
+      }
+    }
+    return { ledgerId, entry: last, tree, bytes: raw.length };
   }
 }
