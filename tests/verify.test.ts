@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { canonicalize } from '../src/canonical.js';
+import { readCheckpoint } from '../src/checkpoint.js';
 import { hashEntry, type LedgerEntry } from '../src/entry.js';
 import { generateKeyPair } from '../src/keys.js';
 import { verifyLedger, type VerifyReport } from '../src/verify.js';
 import { joinLines, sampleLedger, TEST_KEY } from './helpers.js';
 
 const pinned = { publicKey: TEST_KEY.publicKey };
-const codes = (report: VerifyReport) => report.issues.map((i) => `${i.code}@${i.index}`);
+const errors = (report: VerifyReport) => report.issues.filter((i) => i.severity === 'error');
+const codes = (report: VerifyReport) => errors(report).map((i) => `${i.code}@${i.index}`);
 
 /** Change one line; with `rehash` the attacker also fixes up the hash. */
 function edit(lines: string[], index: number, change: (entry: LedgerEntry) => void, rehash = false): string {
@@ -20,7 +22,8 @@ function edit(lines: string[], index: number, change: (entry: LedgerEntry) => vo
 
 describe('verifyLedger', () => {
   it('accepts an untouched ledger', () => {
-    const report = verifyLedger(sampleLedger().text, pinned);
+    const { path, text } = sampleLedger();
+    const report = verifyLedger(text, { ...pinned, checkpoint: readCheckpoint(path) });
     expect(report).toMatchObject({ ok: true, entryCount: 10, site: 'Plant 4', keySource: 'pinned', issues: [] });
     expect(report.entries.every((e) => e.hashOk && e.signatureOk)).toBe(true);
   });
@@ -33,7 +36,7 @@ describe('verifyLedger', () => {
     const report = verifyLedger(sampleLedger().text);
     expect(report.ok).toBe(true);
     expect(report.keySource).toBe('genesis');
-    expect(codes(report)).toEqual(['KEY_NOT_PINNED@null']);
+    expect(report.issues.map((i) => i.code)).toEqual(['KEY_NOT_PINNED', 'NO_CHECKPOINT']);
   });
 
   it('pinpoints an edited value at every position', () => {
@@ -49,11 +52,12 @@ describe('verifyLedger', () => {
   it('catches an edit whose hash was recomputed', () => {
     const report = verifyLedger(edit(sampleLedger().lines, 4, (e) => (e.payload['newValue'] = 180), true), pinned);
     expect(codes(report)).toEqual(['SIGNATURE_INVALID@4', 'BROKEN_LINK@5']);
+    expect(report.tamperedIndices).toEqual([4]);
   });
 
   it('flags every entry when the ledger is checked against another key', () => {
     const report = verifyLedger(sampleLedger(4).text, { publicKey: generateKeyPair().publicKey });
-    expect(report.issues.map((i) => i.code)).toEqual(Array(4).fill('KEY_MISMATCH'));
+    expect(errors(report).map((i) => i.code)).toEqual(Array(4).fill('KEY_MISMATCH'));
   });
 
   it('reports unreadable lines and hidden duplicate keys', () => {
