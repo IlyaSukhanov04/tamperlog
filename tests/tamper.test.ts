@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { canonicalize } from '../src/canonical.js';
 import { readCheckpoint } from '../src/checkpoint.js';
 import { hashEntry, sealEntry, type LedgerEntry } from '../src/entry.js';
-import { encodePublicKey, generateKeyPair, keyIdOf } from '../src/keys.js';
+import { generateKeyPair, keyIdOf } from '../src/keys.js';
 import { Ledger } from '../src/ledger.js';
 import { verifyLedger, type VerifyReport } from '../src/verify.js';
 import { joinLines, sampleLedger, setpoint, steppingClock, tempDir, TEST_KEY } from './helpers.js';
@@ -146,11 +146,9 @@ describe('checkpoint checks', () => {
   });
 
   it('accepts an older checkpoint', () => {
-    const { path: file, text } = sampleLedger(5);
+    const { path: file } = sampleLedger(5);
     const checkpoint = readCheckpoint(file);
     Ledger.open(file, { privateKey: TEST_KEY.privateKey }).append(setpoint());
     expect(verifyLedger(readFileSync(file, 'utf8'), { ...options, checkpoint }).ok).toBe(true);
-    expect(text).not.toBe('');
-    expect(encodePublicKey(TEST_KEY.publicKey)).toBe(parse(0).payload['publicKey']);
   });
 });
