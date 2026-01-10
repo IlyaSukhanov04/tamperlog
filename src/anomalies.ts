@@ -10,7 +10,10 @@ export type AnomalyRule =
   | 'SETPOINT_BURST'
   | 'SETPOINT_OUT_OF_BAND'
   | 'SETPOINT_JUMP'
-  | 'SETPOINT_DISCONTINUITY';
+  | 'SETPOINT_DISCONTINUITY'
+  | 'ALARM_MASS_ACK'
+  | 'LOGIN_BRUTE_FORCE'
+  | 'DEPLOY_UNAPPROVED';
 
 export type AnomalySeverity = 'low' | 'medium' | 'high';
 export const SEVERITIES: readonly AnomalySeverity[] = ['low', 'medium', 'high'];
@@ -34,12 +37,22 @@ export interface AnomalyConfig {
   burstWindowSeconds: number;
   /** Largest unremarkable step, as a fraction of the engineering range. */
   jumpFraction: number;
+  /** Alarms acknowledged by one person inside the window that count as rubber-stamping. */
+  ackCount: number;
+  ackWindowSeconds: number;
+  /** Failed logins on one workstation inside the window that count as guessing. */
+  loginFailureCount: number;
+  loginWindowSeconds: number;
 }
 
 export const DEFAULT_ANOMALY_CONFIG: AnomalyConfig = {
   burstCount: 5,
   burstWindowSeconds: 120,
   jumpFraction: 0.25,
+  ackCount: 8,
+  ackWindowSeconds: 30,
+  loginFailureCount: 5,
+  loginWindowSeconds: 300,
 };
 
 type EntryOf<T extends EventType> = Omit<LedgerEntry, 'payload'> & { payload: PayloadByType[T] };
@@ -152,11 +165,66 @@ function setpointRules(entries: readonly LedgerEntry[], config: AnomalyConfig): 
   return found;
 }
 
+function alarmRules(entries: readonly LedgerEntry[], config: AnomalyConfig): Anomaly[] {
+  const found: Anomaly[] = [];
+  for (const [actor, acks] of groupBy(ofType(entries, 'alarm.acknowledged'), (e) => e.actor)) {
+    for (const burst of findBursts(acks, config.ackCount, config.ackWindowSeconds)) {
+      const serious = burst.filter((e) => e.payload.severity === 'high' || e.payload.severity === 'critical').length;
+      found.push(
+        finding(
+          'ALARM_MASS_ACK',
+          serious > 0 ? 'high' : 'medium',
+          actor,
+          burst,
+          `${burst.length} alarms acknowledged within ${seconds(burst)} s, ${serious} of them high or critical`,
+        ),
+      );
+    }
+  }
+  return found;
+}
+
+function loginRules(entries: readonly LedgerEntry[], config: AnomalyConfig): Anomaly[] {
+  const found: Anomaly[] = [];
+  for (const [workstation, logins] of groupBy(ofType(entries, 'operator.login'), (e) => e.payload.workstation)) {
+    const failures = logins.filter((e) => !e.payload.success);
+    for (const burst of findBursts(failures, config.loginFailureCount, config.loginWindowSeconds)) {
+      const end = time(burst.at(-1)!);
+      const breach = logins.find(
+        (e) => e.payload.success && time(e) >= end && time(e) - end <= config.loginWindowSeconds * 1_000,
+      );
+      const message = `${burst.length} failed logins within ${seconds(burst)} s`;
+      found.push(
+        breach
+          ? finding('LOGIN_BRUTE_FORCE', 'high', workstation, [...burst, breach], `${message}, then a success as ${breach.actor}`)
+          : finding('LOGIN_BRUTE_FORCE', 'medium', workstation, burst, message),
+      );
+    }
+  }
+  return found;
+}
+
+function deploymentRules(entries: readonly LedgerEntry[]): Anomaly[] {
+  return ofType(entries, 'ci.deployment').flatMap((entry) => {
+    const { approvedBy, environment, pipeline, commit } = entry.payload;
+    if (approvedBy !== undefined && approvedBy !== entry.actor) return [];
+    const why = approvedBy === undefined ? 'deployed without a recorded approver' : 'approved by the person who deployed it';
+    return [
+      finding('DEPLOY_UNAPPROVED', 'medium', environment, [entry], `${pipeline} ${commit.slice(0, 7)} was ${why}`),
+    ];
+  });
+}
+
 export function detectAnomalies(
   entries: readonly LedgerEntry[],
   overrides: Partial<AnomalyConfig> = {},
 ): Anomaly[] {
   const config = { ...DEFAULT_ANOMALY_CONFIG, ...overrides };
   const ordered = [...entries].sort((a, b) => time(a) - time(b) || a.index - b.index);
-  return setpointRules(ordered, config).sort((a, b) => a.indices[0]! - b.indices[0]! || a.rule.localeCompare(b.rule));
+  return [
+    ...setpointRules(ordered, config),
+    ...alarmRules(ordered, config),
+    ...loginRules(ordered, config),
+    ...deploymentRules(ordered),
+  ].sort((a, b) => a.indices[0]! - b.indices[0]! || a.rule.localeCompare(b.rule));
 }
