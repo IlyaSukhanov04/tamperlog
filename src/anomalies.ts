@@ -1,5 +1,5 @@
 import type { LedgerEntry } from './entry.js';
-import type { EventType, PayloadByType } from './schema.js';
+import { validateEvent, type EventType, type PayloadByType } from './schema.js';
 
 /**
  * Rules that look for suspicious behaviour in entries that are otherwise
@@ -220,7 +220,9 @@ export function detectAnomalies(
   overrides: Partial<AnomalyConfig> = {},
 ): Anomaly[] {
   const config = { ...DEFAULT_ANOMALY_CONFIG, ...overrides };
-  const ordered = [...entries].sort((a, b) => time(a) - time(b) || a.index - b.index);
+  // Entries read from a damaged file can hold anything, so skip what the rules cannot interpret.
+  const usable = entries.filter(({ type, actor, source, payload }) => validateEvent({ type, actor, source, payload }).length === 0);
+  const ordered = usable.sort((a, b) => time(a) - time(b) || a.index - b.index);
   return [
     ...setpointRules(ordered, config),
     ...alarmRules(ordered, config),

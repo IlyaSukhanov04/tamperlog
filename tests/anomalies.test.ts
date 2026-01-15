@@ -82,6 +82,11 @@ describe('setpoint rules', () => {
     expect(rules(entries)).toEqual(['SETPOINT_DISCONTINUITY:0,1']);
   });
 
+  it('skips entries whose payload makes no sense', () => {
+    const [entry] = timeline([0, setpoint({ oldValue: 50, newValue: 80 })]);
+    expect(rules([{ ...entry!, payload: {} }, { ...entry!, payload: { ...entry!.payload, newValue: 'x' } }])).toEqual([]);
+  });
+
   it('can be tuned', () => {
     const entries = timeline([0, step(0)], [10, step(1)], [20, step(2)]);
     expect(rules(entries, { burstCount: 3 })).toEqual(['SETPOINT_BURST:0,1,2']);
