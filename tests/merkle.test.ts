@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { sha256Hex } from '../src/hash.js';
-import { EMPTY_ROOT, inclusionProof, MerkleAccumulator, merkleRoot, verifyInclusion } from '../src/merkle.js';
+import { EMPTY_ROOT, MerkleAccumulator, merkleRoot, MerkleTree, verifyInclusion } from '../src/merkle.js';
 
 const leaves = (n: number) => Array.from({ length: n }, (_, i) => sha256Hex(`entry ${i}`));
 
@@ -38,17 +38,18 @@ describe('merkle tree', () => {
     for (const n of [1, 2, 3, 7, 8, 21]) {
       const hashes = leaves(n);
       const root = merkleRoot(hashes);
+      const tree = new MerkleTree(hashes);
       hashes.forEach((hash, i) => {
-        expect(verifyInclusion(hash, inclusionProof(hashes, i), root)).toBe(true);
+        expect(verifyInclusion(hash, tree.proof(i), root)).toBe(true);
       });
     }
   });
 
   it('rejects a proof for another entry or root', () => {
     const hashes = leaves(9);
-    const proof = inclusionProof(hashes, 4);
+    const proof = new MerkleTree(hashes).proof(4);
     expect(verifyInclusion(hashes[5]!, proof, merkleRoot(hashes))).toBe(false);
     expect(verifyInclusion(hashes[4]!, proof, merkleRoot(leaves(10)))).toBe(false);
-    expect(() => inclusionProof(hashes, 9)).toThrow(RangeError);
+    expect(() => new MerkleTree(hashes).proof(9)).toThrow(RangeError);
   });
 });

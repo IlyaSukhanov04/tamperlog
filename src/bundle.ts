@@ -4,7 +4,7 @@ import type { Checkpoint } from './checkpoint.js';
 import { hashEntry, verifyEntrySignature, type LedgerEntry } from './entry.js';
 import { hashObject } from './hash.js';
 import { decodePublicKey, encodePublicKey, keyIdOf, publicKeyOf, signDigest, verifyDigest } from './keys.js';
-import { inclusionProof, verifyInclusion, type ProofStep } from './merkle.js';
+import { MerkleTree, verifyInclusion, type ProofStep } from './merkle.js';
 import { isPlainObject } from './schema.js';
 import { verifyLedger, type Issue } from './verify.js';
 
@@ -77,14 +77,14 @@ export function selectRecords(text: string, options: ExportOptions): Selection {
 
   const filter = options.filter ?? {};
   const all = report.entries.flatMap((status) => (status.entry ? [status.entry] : []));
-  const hashes = all.map((entry) => entry.hash);
+  const tree = new MerkleTree(all.map((entry) => entry.hash));
   const from = filter.from === undefined ? -Infinity : Date.parse(filter.from);
   const to = filter.to === undefined ? Infinity : Date.parse(filter.to);
 
   const records = all.flatMap((entry, position) => {
     const at = Date.parse(entry.timestamp);
     if (at < from || at > to || (filter.types && !filter.types.includes(entry.type))) return [];
-    return [{ entry, proof: inclusionProof(hashes, position) }];
+    return [{ entry, proof: tree.proof(position) }];
   });
   // Rules need the whole ledger for context, but report only on what is exported.
   const exported = new Set(records.map((record) => record.entry.index));

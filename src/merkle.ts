@@ -54,28 +54,38 @@ export interface ProofStep {
   hash: string;
 }
 
-/** Sibling hashes that connect one entry to the root. */
-export function inclusionProof(entryHashes: readonly string[], index: number): ProofStep[] {
-  if (!Number.isInteger(index) || index < 0 || index >= entryHashes.length) {
-    throw new RangeError(`entry ${index} is outside a tree of ${entryHashes.length}`);
-  }
-  const steps: ProofStep[] = [];
-  let level = entryHashes.map(leafHash);
-  let position = index;
-  while (level.length > 1) {
-    const sibling = level[position ^ 1];
-    // The last node of an odd level has no sibling and moves up unchanged.
-    if (sibling) steps.push({ side: position % 2 === 0 ? 'right' : 'left', hash: sibling.toString('hex') });
-    const next: Buffer[] = [];
-    for (let i = 0; i < level.length; i += 2) {
-      const left = level[i]!;
-      const right = level[i + 1];
-      next.push(right ? nodeHash(left, right) : left);
+/** Full tree, for when many proofs are needed from the same set of entries. */
+export class MerkleTree {
+  readonly #levels: Buffer[][];
+
+  constructor(entryHashes: readonly string[]) {
+    let level = entryHashes.map(leafHash);
+    this.#levels = [level];
+    while (level.length > 1) {
+      const next: Buffer[] = [];
+      for (let i = 0; i < level.length; i += 2) {
+        const left = level[i]!;
+        const right = level[i + 1];
+        // The last node of an odd level has no sibling and moves up unchanged.
+        next.push(right ? nodeHash(left, right) : left);
+      }
+      this.#levels.push(next);
+      level = next;
     }
-    level = next;
-    position >>= 1;
   }
-  return steps;
+
+  /** Sibling hashes that connect one entry to the root. */
+  proof(index: number): ProofStep[] {
+    const size = this.#levels[0]!.length;
+    if (!Number.isInteger(index) || index < 0 || index >= size) {
+      throw new RangeError(`entry ${index} is outside a tree of ${size}`);
+    }
+    return this.#levels.flatMap((level, depth) => {
+      const position = index >> depth;
+      const sibling = level[position ^ 1];
+      return sibling ? [{ side: position % 2 === 0 ? 'right' : 'left', hash: sibling.toString('hex') } as const] : [];
+    });
+  }
 }
 
 export function verifyInclusion(entryHash: string, proof: readonly ProofStep[], root: string): boolean {
