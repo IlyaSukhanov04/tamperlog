@@ -70,8 +70,11 @@ export interface VerifyReport {
 export interface VerifyOptions {
   /** Public key obtained out of band. Without it the genesis key is used. */
   publicKey?: KeyObject;
-  /** Latest signed checkpoint. Needed to notice entries missing from the end. */
-  checkpoint?: Checkpoint | null;
+  /**
+   * Latest signed checkpoint. Needed to notice entries missing from the end.
+   * Pass `unreadable` when there is one but it cannot be parsed.
+   */
+  checkpoint?: Checkpoint | 'unreadable' | null;
   /** Entry hash noted somewhere else earlier; it must still be in the ledger. */
   expectedHash?: string;
 }
@@ -213,6 +216,8 @@ export function verifyLedger(text: string, options: VerifyOptions = {}): VerifyR
     raise('NO_CHECKPOINT', 'no checkpoint was given, so entries removed from the end would go unnoticed', {
       severity: 'warning',
     });
+  } else if (checkpoint === 'unreadable') {
+    raise('CHECKPOINT_INVALID', 'the checkpoint file cannot be read');
   } else if (publicKey && !verifyCheckpoint(checkpoint, publicKey)) {
     raise('CHECKPOINT_INVALID', 'the checkpoint is not signed by the expected key or was edited');
   } else if (ledgerId !== null && checkpoint.ledgerId !== ledgerId) {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readCheckpoint } from '../src/checkpoint.js';
-import { createCsvExport, csvCell, verifyCsvExport } from '../src/csv.js';
+import { createCsvExport, csvCell, plainText, verifyCsvExport } from '../src/csv.js';
 import { generateKeyPair } from '../src/keys.js';
 import { createSimulatedLedger } from '../src/simulate.js';
 import { tempDir, TEST_KEY } from './helpers.js';
@@ -40,7 +40,8 @@ describe('CSV export', () => {
   it('quotes cells and neutralises formulas', () => {
     expect(csvCell('plain')).toBe('plain');
     expect(csvCell('a "b", c')).toBe('"a ""b"", c"');
-    expect(csvCell('=HYPERLINK("http://x")')).toBe('"\'=HYPERLINK(""http://x"")"');
-    expect(csvCell('-1+1')).toBe("'-1+1");
+    expect(plainText('op.reyes')).toBe('op.reyes');
+    expect(plainText('=HYPERLINK("http://x")')).toBe('\'=HYPERLINK("http://x")');
+    expect(plainText('-1+1')).toBe("'-1+1");
   });
 });

@@ -25,10 +25,14 @@ export interface CsvManifest {
 
 export const manifestPath = (csvPath: string): string => `${csvPath}.manifest.json`;
 
-/** Quote for RFC 4180 and stop spreadsheets from running a cell as a formula. */
+/** Quote a cell for RFC 4180. */
 export function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
+/** Stop spreadsheets from running free text as a formula. */
+export function plainText(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
 }
 
 const COLUMNS = ['index', 'timestamp', 'type', 'actor', 'source', 'payload', 'anomalies', 'prevHash', 'hash', 'signature'];
@@ -40,9 +44,9 @@ export function createCsvExport(text: string, options: ExportOptions): { csv: st
     return [
       String(entry.index),
       entry.timestamp,
-      entry.type,
-      entry.actor,
-      entry.source,
+      plainText(entry.type),
+      plainText(entry.actor),
+      plainText(entry.source),
       canonicalize(entry.payload),
       [...rules].join(' '),
       entry.prevHash,

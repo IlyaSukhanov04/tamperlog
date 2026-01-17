@@ -76,6 +76,15 @@ export function readCheckpoint(ledgerPath: string): Checkpoint | null {
   return existsSync(path) ? parseCheckpoint(readFileSync(path, 'utf8')) : null;
 }
 
+/** Like `readCheckpoint`, but reports a damaged file as a finding instead of throwing. */
+export function readCheckpointForVerify(ledgerPath: string): Checkpoint | 'unreadable' | null {
+  try {
+    return readCheckpoint(ledgerPath);
+  } catch {
+    return 'unreadable';
+  }
+}
+
 /** Replace the checkpoint atomically, so a crash leaves either the old or the new one. */
 export function writeCheckpoint(ledgerPath: string, checkpoint: Checkpoint): void {
   const path = checkpointPath(ledgerPath);

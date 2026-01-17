@@ -49,7 +49,7 @@ export interface Bundle {
 
 export interface ExportOptions {
   privateKey: KeyObject;
-  checkpoint?: Checkpoint | null;
+  checkpoint?: Checkpoint | 'unreadable' | null;
   filter?: ExportFilter;
   anomalyConfig?: Partial<AnomalyConfig>;
   now?: Date;
