@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { EXIT, helpFor, parseCommandArgs, UsageError, type Command } from './command.js';
 import { painter, printable, type Io } from './io.js';
+import { auditAnomalies, exportBundle, simulate } from './report.js';
 import { verify } from './verify.js';
 import { append, init, keygen } from './write.js';
 
-const COMMANDS: readonly Command[] = [keygen, init, append, verify];
+const COMMANDS: readonly Command[] = [keygen, init, append, verify, auditAnomalies, exportBundle, simulate];
 
 function version(): string {
   const manifest = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };

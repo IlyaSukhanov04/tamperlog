@@ -130,3 +130,67 @@ describe('verify', () => {
     expect((await cli(['verify', at('odd.jsonl')])).out).toContain('Plant\\x1b[2J');
   });
 });
+
+describe('simulate, audit-anomalies and export', () => {
+  const shift = () => at('demo', 'shift.jsonl');
+  const demoKey = () => at('demo', 'demo.key');
+  const demoPub = () => at('demo', 'demo.pub');
+  const simulate = (...args: string[]) => cli(['simulate', '--out', at('demo'), ...args]);
+
+  it('simulates a clean shift', async () => {
+    expect((await simulate('--events', '15', '--seed', '3')).code).toBe(0);
+    expect((await cli(['verify', shift(), '--pubkey', demoPub(), '--strict'])).code).toBe(0);
+    expect((await cli(['audit-anomalies', shift(), '--fail-on', 'low'])).out).toMatch(/^0 anomalies in 19 verified entries/);
+    expect(await simulate()).toMatchObject({ code: 2, err: expect.stringContaining('already exists') });
+  });
+
+  it('writes a damaged copy next to the original', async () => {
+    await simulate('--tamper', 'edit@4');
+    expect((await cli(['verify', shift(), '--pubkey', demoPub()])).code).toBe(0);
+    const damaged = at('demo', 'shift.tampered.jsonl');
+    expect((await cli(['verify', damaged, '--pubkey', demoPub()])).out).toMatch(/at #4\n/);
+    expect((await cli(['audit-anomalies', damaged])).err).toContain('does not verify');
+    expect((await cli(['export', damaged, '--key', demoKey(), '--out', at('b.json')])).code).toBe(1);
+    expect(existsSync(at('b.json'))).toBe(false);
+  });
+
+  it('lists anomalies and fails on request', async () => {
+    await simulate('--incidents', 'all');
+    const result = await cli(['audit-anomalies', shift()]);
+    expect(result.code).toBe(0);
+    for (const rule of ['SETPOINT_BURST', 'SETPOINT_OUT_OF_BAND', 'LOGIN_BRUTE_FORCE', 'ALARM_MASS_ACK']) {
+      expect(result.out).toContain(rule);
+    }
+    expect((await cli(['audit-anomalies', shift(), '--fail-on', 'high'])).code).toBe(1);
+    const json = JSON.parse((await cli(['audit-anomalies', shift(), '--json', '--burst-count', '50'])).out);
+    expect(json.anomalies.map((a: { rule: string }) => a.rule)).not.toContain('SETPOINT_BURST');
+  });
+
+  it('exports and checks JSON and CSV', async () => {
+    await simulate('--incidents', 'jump');
+    for (const name of ['bundle.json', 'bundle.csv']) {
+      const file = at('out', name);
+      expect((await cli(['export', shift(), '--key', demoKey(), '--out', file])).code).toBe(0);
+      expect((await cli(['verify', '--bundle', file, '--pubkey', demoPub()])).out).toMatch(/^✔ AUTHENTIC/);
+      writeFileSync(file, readFileSync(file, 'utf8').replace('op.reyes', 'op.other'));
+      expect((await cli(['verify', '--bundle', file, '--pubkey', demoPub()])).code).toBe(1);
+    }
+  });
+
+  it('filters an export', async () => {
+    await simulate();
+    const args = ['export', shift(), '--key', demoKey(), '--out', at('b.json'), '--types', 'safety.ppe'];
+    expect((await cli([...args, '--from', '2025-12-22T08:00Z'])).code).toBe(0);
+    const { records } = JSON.parse(readFileSync(at('b.json'), 'utf8'));
+    expect(new Set(records.map((r: { entry: { type: string } }) => r.entry.type))).toEqual(new Set(['safety.ppe']));
+    expect((await cli([...args.slice(0, -1), 'nope'])).err).toContain('--types must be one of');
+    expect((await cli([...args, '--from', 'yesterday'])).err).toContain('--from is not a date');
+  });
+
+  it('rejects bad options', async () => {
+    expect((await simulate('--incidents', 'meteor')).err).toContain('--incidents must be one of');
+    expect((await simulate('--tamper', '4')).err).toContain('edit@4');
+    expect((await simulate('--events', '-3')).code).toBe(2);
+    expect((await simulate('--events', '1.5')).err).toContain('whole number');
+  });
+});
