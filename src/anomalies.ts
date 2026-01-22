@@ -112,6 +112,9 @@ const rounded = (value: number): string => String(Number(value.toPrecision(6)));
 
 function setpointRules(entries: readonly LedgerEntry[], config: AnomalyConfig): Anomaly[] {
   const found: Anomaly[] = [];
+  const rank = new Map(entries.map((e) => e.index).sort((a, b) => a - b).map((index, i) => [index, i]));
+  /** False when entries between the two are missing here, which could explain a difference. */
+  const isComplete = (from: number, to: number): boolean => rank.get(to)! - rank.get(from)! === to - from;
   const byTag = groupBy(ofType(entries, 'plc.setpoint_override'), (e) => `${e.payload.plc}/${e.payload.tag}`);
 
   for (const [subject, overrides] of byTag) {
@@ -149,7 +152,7 @@ function setpointRules(entries: readonly LedgerEntry[], config: AnomalyConfig): 
 
       // The recorded "before" should be the last recorded "after".
       const previous = overrides[i - 1];
-      if (previous && previous.payload.newValue !== oldValue) {
+      if (previous && previous.payload.newValue !== oldValue && isComplete(previous.index, entry.index)) {
         found.push(
           finding(
             'SETPOINT_DISCONTINUITY',

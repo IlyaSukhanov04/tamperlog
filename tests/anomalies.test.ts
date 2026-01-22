@@ -82,6 +82,11 @@ describe('setpoint rules', () => {
     expect(rules(entries)).toEqual(['SETPOINT_DISCONTINUITY:0,1']);
   });
 
+  it('does not guess about a gap left by a damaged entry', () => {
+    const entries = timeline([0, step(0)], [900, step(1)], [1_800, step(2)]);
+    expect(rules([entries[0]!, entries[2]!])).toEqual([]);
+  });
+
   it('skips entries whose payload makes no sense', () => {
     const [entry] = timeline([0, setpoint({ oldValue: 50, newValue: 80 })]);
     expect(rules([{ ...entry!, payload: {} }, { ...entry!, payload: { ...entry!.payload, newValue: 'x' } }])).toEqual([]);

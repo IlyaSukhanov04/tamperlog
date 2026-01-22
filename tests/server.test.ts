@@ -39,6 +39,21 @@ describe('dashboard API', () => {
     expect((await view()).report.ok).toBe(true);
   });
 
+  it('serves the page and nothing else from disk', async () => {
+    for (const [route, type, needle] of [
+      ['/', 'text/html', '<title>tamperlog</title>'],
+      ['/app.js', 'text/javascript', '/api/ledger'],
+      ['/styles.css', 'text/css', '--ground'],
+    ] as const) {
+      const response = await fetch(base + route);
+      expect(response.headers.get('content-type')).toBe(`${type}; charset=utf-8`);
+      expect(await response.text()).toContain(needle);
+    }
+    for (const route of ['/package.json', '/..%2fpackage.json', '/constructor']) {
+      expect((await fetch(base + route)).status).toBe(404);
+    }
+  });
+
   it('answers bad requests with 4xx', async () => {
     for (const query of ['?tamper=melt@4', '?tamper=edit', '?tamper=edit@9999']) {
       expect((await fetch(`${base}/api/ledger${query}`)).status).toBe(400);

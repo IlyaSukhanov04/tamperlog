@@ -82,6 +82,14 @@ const sendJson = (response: ServerResponse, status: number, body: unknown): void
 const isLocalHost = (host: string | undefined): boolean =>
   host !== undefined && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host);
 
+/** The page itself. Fixed list, so a request can never name a file of its own. */
+const ASSETS: Record<string, { file: string; type: string }> = {
+  '/': { file: 'index.html', type: 'text/html' },
+  '/app.js': { file: 'app.js', type: 'text/javascript' },
+  '/styles.css': { file: 'styles.css', type: 'text/css' },
+};
+const WEB_ROOT = new URL('../web/', import.meta.url);
+
 function handle(options: DashboardOptions, request: IncomingMessage, response: ServerResponse): void {
   if (!isLocalHost(request.headers.host)) return sendJson(response, 403, { error: 'only reachable as localhost' });
   if (request.method !== 'GET') return sendJson(response, 405, { error: 'the dashboard is read-only' });
@@ -90,6 +98,8 @@ function handle(options: DashboardOptions, request: IncomingMessage, response: S
   if (url.pathname === '/api/ledger') {
     return sendJson(response, 200, viewLedger(options, parseTamper(url.searchParams.get('tamper'))));
   }
+  const asset = Object.hasOwn(ASSETS, url.pathname) ? ASSETS[url.pathname] : undefined;
+  if (asset) return send(response, 200, asset.type, readFileSync(new URL(asset.file, WEB_ROOT)));
   sendJson(response, 404, { error: 'not found' });
 }
 

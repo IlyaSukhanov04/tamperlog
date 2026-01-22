@@ -188,6 +188,8 @@ describe('simulate, audit-anomalies and export', () => {
   });
 
   it('rejects bad options', async () => {
+    expect((await cli(['serve', ledger(), '--port', '70000'])).err).toContain('at most 65535');
+    expect((await cli(['serve', at('missing.jsonl')])).code).toBe(2);
     expect((await simulate('--incidents', 'meteor')).err).toContain('--incidents must be one of');
     expect((await simulate('--tamper', '4')).err).toContain('edit@4');
     expect((await simulate('--events', '-3')).code).toBe(2);

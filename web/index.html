@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>tamperlog</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='5' width='6' height='6' fill='none' stroke='%2358c4a7' stroke-width='2'/%3E%3Crect x='9' y='5' width='6' height='6' fill='%2358c4a7'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <p class="brand">tamperlog</p>
+      <p class="file" id="file"></p>
+      <button type="button" class="button" id="refresh">Verify again</button>
+    </header>
+
+    <main>
+      <section class="verdict" id="verdict" data-state="loading" aria-live="polite">
+        <h1 id="headline">Verifying…</h1>
+        <p id="subline"></p>
+        <dl id="facts"></dl>
+      </section>
+
+      <div class="columns">
+        <div class="stack">
+          <section class="chain-panel" aria-labelledby="chain-title">
+            <div class="panel-head">
+              <h2 id="chain-title">Chain</h2>
+              <ul class="legend">
+                <li data-state="ok">verified</li>
+                <li data-state="anomaly">anomaly</li>
+                <li data-state="bad">tampered</li>
+                <li data-state="missing">missing</li>
+              </ul>
+            </div>
+            <p class="note" id="omitted" hidden></p>
+            <ol class="chain" id="chain"></ol>
+          </section>
+
+          <div class="findings">
+            <section class="panel" aria-labelledby="issues-title">
+              <h2 id="issues-title">Integrity</h2>
+              <ul class="list" id="issues"></ul>
+            </section>
+            <section class="panel" aria-labelledby="anomalies-title">
+              <h2 id="anomalies-title">Anomalies</h2>
+              <ul class="list" id="anomalies"></ul>
+            </section>
+          </div>
+        </div>
+
+        <div class="stack">
+          <section class="panel" aria-labelledby="entry-title">
+            <h2 id="entry-title">Entry</h2>
+            <div id="entry"></div>
+          </section>
+
+          <section class="panel" aria-labelledby="lab-title">
+            <h2 id="lab-title">Tamper test</h2>
+            <p class="note">Damages a copy in memory and verifies that. The ledger file is never changed.</p>
+            <form id="lab">
+              <label>
+                What happens
+                <select id="kind">
+                  <option value="edit">Edit the value</option>
+                  <option value="forge">Edit it and recompute the hash</option>
+                  <option value="delete">Delete the entry</option>
+                  <option value="reorder">Move the entry</option>
+                  <option value="truncate">Cut off everything from here</option>
+                </select>
+              </label>
+              <label class="narrow">
+                Entry
+                <input id="target" type="number" min="0" value="4" required />
+              </label>
+              <button type="submit" class="button danger">Tamper</button>
+              <button type="button" class="button" id="restore" hidden>Back to the real file</button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </main>
+    <noscript>This page needs JavaScript. The same check runs with <code>tamperlog verify</code>.</noscript>
+  </body>
+</html>
