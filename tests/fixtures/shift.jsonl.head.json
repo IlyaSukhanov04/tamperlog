@@ -1,0 +1,10 @@
+{
+  "format": "tamperlog.checkpoint/v1",
+  "ledgerId": "cf2864d9-9a90-40ab-8c6d-d97b6ab3e17e",
+  "size": 31,
+  "headHash": "380ee47c666f0e6ea125d2e19871c3d8a7371f35d041a44d91ab3372b05e0cd2",
+  "merkleRoot": "307c77e15d3af83cff6563f00a6cba7dfdc6af6111cad65748c28915050d29b7",
+  "timestamp": "2025-12-22T08:54:04.000Z",
+  "keyId": "00a2a8afa60252df",
+  "signature": "Tpvuuwr4lgsNMMvswy5dLw0aQNtAY7/QAlAdn4P6XfViwUR5diDUSRFDosyZO8lXDLxnChEK+wMgrvt6Yix5BQ=="
+}

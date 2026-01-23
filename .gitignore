@@ -11,6 +11,7 @@ coverage/
 *.jsonl.head.json
 *.lock
 demo-shift/
+!tests/fixtures/*
 
 __pycache__/
 *.pyc
