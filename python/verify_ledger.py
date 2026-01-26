@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify a tamperlog JSONL ledger without Node.
 
-Needs Python 3.8 or newer and nothing else. Hashes, links, order and the
+Needs Python 3.9 or newer and nothing else. Hashes, links, order and the
 Merkle checkpoint are checked with the standard library. Ed25519 signatures
 are checked as well when the `cryptography` package is installed.
 
