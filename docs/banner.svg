@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+  <title id="title">tamperlog</title>
+  <desc id="desc">A chain of five signed ledger blocks. The fourth is red because its setpoint was changed.</desc>
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#1b242a" stroke-width="1"/>
+    </pattern>
+    <style>
+      .mono { font-family: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Liberation Mono', monospace; }
+      .sans { font-family: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif; }
+      .index { font-size: 20px; font-weight: 700; fill: #dfe6e9; }
+      .kind { font-size: 16px; fill: #dfe6e9; }
+      .hash { font-size: 14px; fill: #93a3ab; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="320" rx="12" fill="#11161a"/>
+  <rect width="1200" height="320" rx="12" fill="url(#grid)"/>
+
+  <text x="60" y="92" class="mono" font-size="60" font-weight="700" fill="#dfe6e9">tamperlog</text>
+  <text x="62" y="130" class="sans" font-size="22" fill="#93a3ab">Tamper-evident audit ledger for SCADA / OT and compliance events</text>
+
+  <g stroke-width="3" fill="none">
+    <path d="M250 228h30M470 228h30" stroke="#58c4a7"/>
+    <path d="M690 228h30M910 228h30" stroke="#f0665b" stroke-dasharray="6 6"/>
+  </g>
+
+  <g fill="#202a30" stroke="#58c4a7" stroke-width="2">
+    <rect x="60" y="174" width="190" height="108" rx="6"/>
+    <rect x="280" y="174" width="190" height="108" rx="6"/>
+    <rect x="500" y="174" width="190" height="108" rx="6"/>
+    <rect x="940" y="174" width="190" height="108" rx="6"/>
+  </g>
+  <rect x="720" y="174" width="190" height="108" rx="6" fill="#3a2123" stroke="#f0665b" stroke-width="3"/>
+
+  <g class="mono">
+    <text x="76" y="204" class="index">#1</text>
+    <text x="76" y="232" class="kind">Operator login</text>
+    <text x="76" y="262" class="hash">f404d46b28c1</text>
+
+    <text x="296" y="204" class="index">#2</text>
+    <text x="296" y="232" class="kind">Alarm ack</text>
+    <text x="296" y="262" class="hash">9bc55e16b407</text>
+
+    <text x="516" y="204" class="index">#3</text>
+    <text x="516" y="232" class="kind">PPE check</text>
+    <text x="516" y="262" class="hash">f7c6a2b9a4d5</text>
+
+    <text x="736" y="204" class="index">#4</text>
+    <text x="736" y="232" class="kind">74 → <tspan fill="#f0665b" font-weight="700">140 °C</tspan></text>
+    <text x="736" y="262" class="hash" style="fill:#f0665b">hash mismatch</text>
+
+    <text x="956" y="204" class="index">#5</text>
+    <text x="956" y="232" class="kind">Deployment</text>
+    <text x="956" y="262" class="hash">2143b1ab29ef</text>
+  </g>
+
+  <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M220 198l6 6 11-13M440 198l6 6 11-13M660 198l6 6 11-13M1100 198l6 6 11-13" stroke="#58c4a7"/>
+    <path d="M882 190l13 13M895 190l-13 13" stroke="#f0665b"/>
+  </g>
+</svg>
