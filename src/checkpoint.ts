@@ -2,6 +2,7 @@ import type { KeyObject } from 'node:crypto';
 import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { hashObject, isHexDigest } from './hash.js';
 import { keyIdOf, publicKeyOf, signDigest, verifyDigest } from './keys.js';
+import { retryWhileBusy } from './lock.js';
 import { isPlainObject, isTimestamp } from './schema.js';
 
 /**
@@ -70,10 +71,15 @@ export function parseCheckpoint(text: string): Checkpoint {
   return value as unknown as Checkpoint;
 }
 
-/** Checkpoint stored next to a ledger, or null when there is none. */
+/**
+ * Checkpoint stored next to a ledger, or null when there is none.
+ *
+ * Read this before the ledger itself. If a writer appends in between, an older
+ * checkpoint still holds, while a newer one would look like a truncation.
+ */
 export function readCheckpoint(ledgerPath: string): Checkpoint | null {
   const path = checkpointPath(ledgerPath);
-  return existsSync(path) ? parseCheckpoint(readFileSync(path, 'utf8')) : null;
+  return existsSync(path) ? parseCheckpoint(retryWhileBusy(() => readFileSync(path, 'utf8'))) : null;
 }
 
 /** Like `readCheckpoint`, but reports a damaged file as a finding instead of throwing. */
@@ -96,5 +102,5 @@ export function writeCheckpoint(ledgerPath: string, checkpoint: Checkpoint): voi
   } finally {
     closeSync(fd);
   }
-  renameSync(temporary, path);
+  retryWhileBusy(() => renameSync(temporary, path));
 }

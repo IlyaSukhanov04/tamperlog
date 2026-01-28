@@ -1,7 +1,8 @@
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { canonicalize } from '../src/canonical.js';
+import { checkpointPath, readCheckpoint } from '../src/checkpoint.js';
 import type { LedgerEntry } from '../src/entry.js';
 import { ZERO_HASH } from '../src/hash.js';
 import { generateKeyPair } from '../src/keys.js';
@@ -97,5 +98,16 @@ describe('Ledger', () => {
     writeFileSync(path, good);
     appendFileSync(path, 'garbage\n');
     expect(() => ledger.append(login())).toThrow(/line 3 is not valid JSON/);
+  });
+
+  it('says so when entries were recorded but the checkpoint was not', () => {
+    const { path, ledger } = create();
+    // A folder in the way makes the checkpoint impossible to replace on any system.
+    rmSync(checkpointPath(path));
+    mkdirSync(join(checkpointPath(path), 'x'), { recursive: true });
+    expect(() => ledger.append(login())).toThrow(/up to #1 were recorded, but the checkpoint could not be updated/);
+    rmSync(checkpointPath(path), { recursive: true });
+    expect(ledger.append(login()).index).toBe(2);
+    expect(readCheckpoint(path)!.size).toBe(3);
   });
 });

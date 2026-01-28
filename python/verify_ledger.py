@@ -570,8 +570,6 @@ def main(argv=None):
         print("error: --expect-hash must be a 64 character SHA-256 digest", file=sys.stderr)
         return 2
     try:
-        with open(args.ledger, "rb") as handle:
-            text = handle.read().decode("utf-8", "replace")
         public_key = load_public_key(args.pubkey) if args.pubkey else None
         checkpoint = None
         checkpoint_file = args.checkpoint or args.ledger + ".head.json"
@@ -583,6 +581,9 @@ def main(argv=None):
                     checkpoint = False  # reported as CHECKPOINT_INVALID
             if checkpoint is None:
                 checkpoint = False
+        # Last, so that a writer appending right now cannot make the end look cut off.
+        with open(args.ledger, "rb") as handle:
+            text = handle.read().decode("utf-8", "replace")
     except (OSError, ValueError) as error:
         print("error: {}".format(error), file=sys.stderr)
         return 2

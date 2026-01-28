@@ -62,7 +62,8 @@ export const auditAnomalies: Command = {
     const failOn = args.text('fail-on');
     const threshold = failOn === undefined ? Infinity : SEVERITIES.indexOf(oneOf(failOn, SEVERITIES, '--fail-on'));
 
-    const report = verifyLedger(readText(path), { ...pinnedKey(args), checkpoint: readCheckpointForVerify(path) });
+    const checkpoint = readCheckpointForVerify(path);
+    const report = verifyLedger(readText(path), { ...pinnedKey(args), checkpoint });
     // Only entries that verify are evidence of what operators did.
     const intact = report.entries.flatMap((s) => (s.entry && s.hashOk && s.signatureOk ? [s.entry] : []));
     const anomalies = detectAnomalies(intact, tuning(args));
@@ -156,7 +157,7 @@ export const exportBundle: Command = {
       writeFileSync(file, content);
       io.out(`${painter(io)('green', '✔')} wrote ${file}`);
     }
-    io.out(`  ${count} entries, signed`);
+    io.out(`  ${count} ${count === 1 ? 'entry' : 'entries'}, signed`);
     return EXIT.ok;
   },
 };

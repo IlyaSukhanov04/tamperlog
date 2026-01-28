@@ -40,6 +40,7 @@ function parseTamper(value: string | null): LedgerView['tampered'] {
 
 /** Read and verify the ledger. With `tampered`, a damaged copy in memory is checked instead. */
 export function viewLedger(options: DashboardOptions, tampered: LedgerView['tampered'] = null): LedgerView {
+  const checkpoint = readCheckpointForVerify(options.ledgerPath);
   let text = readFileSync(options.ledgerPath, 'utf8');
   if (tampered) {
     try {
@@ -50,7 +51,7 @@ export function viewLedger(options: DashboardOptions, tampered: LedgerView['tamp
   }
   const { entries, ...report } = verifyLedger(text, {
     ...(options.publicKey ? { publicKey: options.publicKey } : {}),
-    checkpoint: readCheckpointForVerify(options.ledgerPath),
+    checkpoint,
   });
   const intact = entries.flatMap((s) => (s.entry && s.hashOk && s.signatureOk ? [s.entry] : []));
   return {

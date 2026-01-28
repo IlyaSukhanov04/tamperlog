@@ -90,9 +90,11 @@ export const verify: Command = {
       throw new UsageError('--expect-hash must be a 64 character SHA-256 digest');
     }
     const checkpointFile = args.text('checkpoint');
+    const checkpoint =
+      checkpointFile === undefined ? readCheckpointForVerify(path) : parseCheckpoint(readText(checkpointFile));
     const report = verifyLedger(readText(path), {
       ...pinnedKey(args),
-      checkpoint: checkpointFile === undefined ? readCheckpointForVerify(path) : parseCheckpoint(readText(checkpointFile)),
+      checkpoint,
       ...(expectedHash === undefined ? {} : { expectedHash }),
     });
     if (args.flag('json')) {

@@ -101,7 +101,7 @@ export class Ledger {
 
   static open(path: string, options: LedgerOptions): Ledger {
     const ledger = new Ledger(path, options);
-    ledger.#tail = ledger.#load();
+    ledger.#locked(() => (ledger.#tail = ledger.#load()));
     return ledger;
   }
 
@@ -179,19 +179,24 @@ export class Ledger {
     };
     // Written after the entries: if we crash in between, the old checkpoint is
     // still a true statement about a prefix of the ledger.
-    writeCheckpoint(
-      this.path,
-      signCheckpoint(
-        {
-          ledgerId: this.#tail.ledgerId,
-          size: tree.size,
-          headHash: previous!.hash,
-          merkleRoot: tree.root(),
-          timestamp: previous!.timestamp,
-        },
-        this.#privateKey,
-      ),
+    const checkpoint = signCheckpoint(
+      {
+        ledgerId: this.#tail.ledgerId,
+        size: tree.size,
+        headHash: previous!.hash,
+        merkleRoot: tree.root(),
+        timestamp: previous!.timestamp,
+      },
+      this.#privateKey,
     );
+    try {
+      writeCheckpoint(this.path, checkpoint);
+    } catch (error) {
+      throw new LedgerError(
+        `entries up to #${previous!.index} were recorded, but the checkpoint could not be updated ` +
+          `(${(error as Error).message}). Do not append them again; the next append renews the checkpoint`,
+      );
+    }
     return entries;
   }
 
